@@ -22,6 +22,14 @@ header {
   background-color: #1a237e;
   color: white;
   border-radius: 5px;
+  position: relative;
+}
+
+header #login-button,
+header #logout-button {
+  position: absolute;
+  top: 15px;
+  right: 15px;
 }
 
 header h1 {
@@ -119,6 +127,41 @@ section h3 {
   padding: 2px 5px;
   transition: all 0.2s;
   border-radius: 3px;
+}
+
+.register-btn {
+  margin-top: 10px;
+}
+
+.dialog {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.dialog.hidden {
+  display: none;
+}
+
+.dialog-content {
+  background: white;
+  padding: 24px;
+  border-radius: 6px;
+  width: min(400px, calc(100% - 40px));
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+}
+
+.dialog-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.secondary-button {
+  background: #616161;
 }
 
 .delete-btn:hover {

@@ -5,14 +5,41 @@ A super simple FastAPI application that allows students to view and sign up
 for extracurricular activities at Mergington High School.
 """
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import RedirectResponse
+import json
+from secrets import compare_digest
 import os
 from pathlib import Path
 
 app = FastAPI(title="Mergington High School API",
               description="API for viewing and signing up for extracurricular activities")
+
+security = HTTPBasic()
+teachers_file = Path(__file__).parent / "teachers.json"
+
+
+def get_authenticated_teacher(credentials: HTTPBasicCredentials = Depends(security)):
+    """Validate teacher credentials against the configured teacher accounts."""
+    with teachers_file.open(encoding="utf-8") as file:
+        teachers = json.load(file)
+
+    teacher = next(
+        (entry for entry in teachers if entry["username"] == credentials.username),
+        None,
+    )
+    if (
+        teacher is None
+        or not compare_digest(credentials.password, teacher["password"])
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid username or password",
+            headers={"WWW-Authenticate": "Basic"},
+        )
+    return teacher
 
 # Mount the static files directory
 current_dir = Path(__file__).parent
@@ -88,15 +115,31 @@ def get_activities():
     return activities
 
 
+@app.get("/auth/verify")
+def verify_teacher(teacher=Depends(get_authenticated_teacher)):
+    """Validate teacher credentials supplied by the browser."""
+    return {"username": teacher["username"]}
+
+
 @app.post("/activities/{activity_name}/signup")
-def signup_for_activity(activity_name: str, email: str):
-    """Sign up a student for an activity"""
+def signup_for_activity(
+    activity_name: str,
+    email: str,
+    teacher=Depends(get_authenticated_teacher),
+):
+    """Sign up a student for an activity (teachers only)."""
     # Validate activity exists
     if activity_name not in activities:
         raise HTTPException(status_code=404, detail="Activity not found")
 
     # Get the specific activity
     activity = activities[activity_name]
+
+    if len(activity["participants"]) >= activity["max_participants"]:
+        raise HTTPException(
+            status_code=400,
+            detail="Activity is at capacity"
+        )
 
     # Validate student is not already signed up
     if email in activity["participants"]:
@@ -111,8 +154,12 @@ def signup_for_activity(activity_name: str, email: str):
 
 
 @app.delete("/activities/{activity_name}/unregister")
-def unregister_from_activity(activity_name: str, email: str):
-    """Unregister a student from an activity"""
+def unregister_from_activity(
+    activity_name: str,
+    email: str,
+    teacher=Depends(get_authenticated_teacher),
+):
+    """Unregister a student from an activity (teachers only)."""
     # Validate activity exists
     if activity_name not in activities:
         raise HTTPException(status_code=404, detail="Activity not found")
